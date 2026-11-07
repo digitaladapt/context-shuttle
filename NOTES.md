@@ -47,3 +47,43 @@ shuttle 8904 all killed); ports 8010/8020 free.
 - CorsTest logs a scary CRITICAL "cross-site not backed" — that is the
   test_invalid_cors_resource_policy_fails_loudly test asserting the
   loud failure; by design, not a bug.
+
+## Practical testing (live server, both surfaces)
+
+Server: `php -S 127.0.0.1:8010 -t public/`; MCP via `mcp-smoke.php`
+(SDK client: connect, list tools, call a tool).
+
+- [x] MCP handshake + listTools: 27 tools; memory_* absent by design
+      (MEMORY_DRAFT_URL unset)
+- [x] REST POST/GET: sender claims honored, REST defaults `operator`,
+      MCP defaults `resident` (MESSAGES_ACTOR); ids 14–17 stored,
+      custom conversation `other-conv` works
+- [x] Cross-surface cursor interop: REST `?since=15` sees MCP-sent id 16
+- [x] Adversarial REST: invalid conversation 422, non-JSON 422, number
+      body 422 ("'body' must be a string"), blank body 422, `since=-5`
+      treated as 0, `limit=99999` clamped to ceiling, long UTF-8 body
+      truncates on a character boundary (4000 bytes, `truncated: true`,
+      lead é intact), control chars stripped while newlines survive,
+      sender is a claim (64-byte cap, no validation — documented hole)
+- [x] Concurrency: 10 parallel REST posts → ids 21–30 unique and
+      monotonic; interleaved REST+MCP sends + a big-page read mid-write
+      → ids 31–33 clean, no corruption (WAL doing its job)
+- [x] Code review of the family: MessageStore (WAL, idempotent schema,
+      append-only), Sender, MessagesTool, controller — no findings left
+- [x] Added the uncovered edge cases as integration tests (commit
+      313d30f): non-string body, REST-side truncation boundary,
+      control-char scrub, since/limit clamping — plus a lesson: PHP does
+      not interpret \u escapes in double-quoted strings, so the first
+      scrub test asserted literal backslash text; real bytes with \x07
+
+## Outcome
+
+- phpstan 0 errors, phpunit 806 tests / 2498 assertions / 57 skipped
+  (env-gated live tests), php-cs-fixer clean
+- Both companion resident issues also resolved (see resident
+  PROGRESS.md, commit 4b7ee15): the blinko warning was the MCP client
+  speaking only the context-shuttle JSON dialect (no SSE reading, no
+  optional session, no notifications/initialized) — fixed and covered
+  with a live SSE test double; `resident:mcp:tools <server>` now lists
+  a server's tool names.
+- Nothing left open in the messages family.
