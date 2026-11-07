@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Tool\Messages;
 use App\Messages\MessageStore;
 use App\Tool\Messages\MessagesTool;
 use InvalidArgumentException;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,7 +28,7 @@ final class MessagesToolTest extends TestCase
 {
     private ?MessagesTool $tool = null;
 
-    #[\Override]
+    #[Override]
     protected function tearDown(): void
     {
         $file = $this->storePath();

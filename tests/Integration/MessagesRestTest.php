@@ -201,6 +201,82 @@ final class MessagesRestTest extends WebTestCase
         self::assertTrue($payload['more_available']);
     }
 
+    public function test_a_non_string_body_is_refused(): void
+    {
+        $client = self::createClient();
+        $client->request(
+            'POST',
+            '/messages',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['body' => 42]),
+        );
+
+        self::assertResponseStatusCodeSame(422);
+        $payload = json_decode((string) $client->getResponse()->getContent(), true);
+        self::assertStringContainsString("'body' must be a string", $payload['error']);
+    }
+
+    public function test_a_long_body_is_truncated_on_a_character_boundary(): void
+    {
+        $client = self::createClient();
+        $client->request(
+            'POST',
+            '/messages',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['body' => 'é'.str_repeat('x', 5000)]),
+        );
+
+        self::assertResponseStatusCodeSame(201);
+        $payload = json_decode((string) $client->getResponse()->getContent(), true);
+        self::assertTrue($payload['truncated']);
+
+        $client->request('GET', '/messages');
+        $page = json_decode((string) $client->getResponse()->getContent(), true);
+        $body = $page['messages'][0]['body'];
+
+        self::assertSame(4000, \strlen($body));
+        self::assertSame('é', mb_substr($body, 0, 1));
+        self::assertSame(1, preg_match('//u', $body));
+    }
+
+    public function test_control_characters_are_scrubbed_but_newlines_survive(): void
+    {
+        $client = self::createClient();
+        $client->request(
+            'POST',
+            '/messages',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['body' => "line one\nline two\x07\x1b"]),
+        );
+
+        self::assertResponseStatusCodeSame(201);
+
+        $client->request('GET', '/messages');
+        $page = json_decode((string) $client->getResponse()->getContent(), true);
+
+        self::assertSame("line one\nline two", $page['messages'][0]['body']);
+    }
+
+    public function test_get_clamps_the_limit_and_treats_a_negative_since_as_zero(): void
+    {
+        $client = self::createClient();
+
+        foreach (['one', 'two', 'three'] as $body) {
+            $client->request(
+                'POST',
+                '/messages',
+                server: ['CONTENT_TYPE' => 'application/json'],
+                content: json_encode(['body' => $body]),
+            );
+        }
+
+        $client->request('GET', '/messages?since=-5&limit=99999');
+        $payload = json_decode((string) $client->getResponse()->getContent(), true);
+
+        self::assertSame(3, $payload['count']);
+        self::assertSame('one', $payload['messages'][0]['body']);
+    }
+
     public function test_the_tools_and_rest_share_one_id_space(): void
     {
         // The design note's interop requirement: a cursor from the REST
