@@ -35,7 +35,6 @@ final class MessagesRestController
 {
     public function __construct(
         private readonly MessageStore $store,
-        private readonly string $actor,
     ) {
     }
 

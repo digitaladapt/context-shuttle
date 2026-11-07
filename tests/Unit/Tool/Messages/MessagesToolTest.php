@@ -27,11 +27,11 @@ final class MessagesToolTest extends TestCase
 {
     private ?MessagesTool $tool = null;
 
-    #[Override]
+    #[\Override]
     protected function tearDown(): void
     {
         $file = $this->storePath();
-        if (null !== $file && file_exists($file)) {
+        if (file_exists($file)) {
             @unlink($file);
             @unlink($file.'-wal');
             @unlink($file.'-shm');

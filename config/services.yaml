@@ -336,8 +336,6 @@ services:
 
     App\Rest\MessagesRestController:
         tags: ['controller.service_arguments']
-        arguments:
-            $actor: '%messages_actor%'
 
     # ── Calendar ────────────────────────────────────────────────────────
     App\Calendar\Domain\TimeZoneRule:
