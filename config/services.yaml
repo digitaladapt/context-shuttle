@@ -18,6 +18,7 @@ parameters:
     env(MEMORY_DRAFT_URL): ''
     env(MESSAGES_DB): ''
     env(MESSAGES_ACTOR): 'resident'
+    env(ALARMS_DB): ''
     env(NTFY_URL): ''
     env(NTFY_TOPIC): ''
     env(NTFY_TOKEN): ''
@@ -81,6 +82,15 @@ parameters:
     # use with a message naming the variable.
     messages_db: '%env(string:default::MESSAGES_DB)%'
     messages_actor: '%env(string:default::MESSAGES_ACTOR)%'
+
+    # Alarms family configuration. Like the messages store, the alarm
+    # store is this gateway's own SQLite file — always registered, no
+    # gate — with ALARMS_DB naming an alternate path (empty =
+    # %kernel.project_dir%/var/alarms.sqlite) and fired alarms landing in
+    # the message store that MESSAGES_DB names. Not probed at boot, for
+    # the same law: a store that cannot be written must never stop the
+    # gateway from serving its other tools.
+    alarms_db: '%env(string:default::ALARMS_DB)%'
 
     # Calendar tool configuration. CALDAV_URL is NOT probed at boot: a
     # calendar server being down must never stop context-shuttle from
@@ -335,6 +345,27 @@ services:
             $actor: '%messages_actor%'
 
     App\Rest\MessagesRestController:
+        tags: ['controller.service_arguments']
+
+    # ── Alarms ────────────────────────────────────────────────────
+    # The store is a service because two surfaces need the same answer:
+    # the alarm tools and the REST list/tick endpoints. It fires due
+    # alarms into the message store (an alarm is a message with a
+    # schedule attached), so it is the one place that depends on both
+    # stores and on the deployment's timezone rule — daily wall clocks
+    # and every rendered instant are read in it, the calendar family's
+    # rule, reusing the calendar family's TimeZoneRule.
+    App\Alarms\AlarmStore:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $path: '%alarms_db%'
+            $messages: '@App\Messages\MessageStore'
+            $timeZone: '@App\Calendar\Domain\TimeZoneRule'
+
+    App\Tool\Alarms\AlarmTool:
+        public: true
+
+    App\Rest\AlarmsRestController:
         tags: ['controller.service_arguments']
 
     # ── Calendar ────────────────────────────────────────────────────────

@@ -25,6 +25,16 @@ messages_post:
     controller: App\Rest\MessagesRestController::post
     methods: [POST]
 
+alarms_list:
+    path: /alarms
+    controller: App\Rest\AlarmsRestController::list
+    methods: [GET]
+
+alarms_tick:
+    path: /alarms/tick
+    controller: App\Rest\AlarmsRestController::tick
+    methods: [POST]
+
 openapi:
     path: /openapi.json
     controller: App\Rest\OpenApiController

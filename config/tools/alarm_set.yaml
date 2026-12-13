@@ -1,0 +1,55 @@
+# Alarms — the write-side tool. An alarm is a message with a schedule
+# attached: when it comes due, its message is posted to its conversation
+# from sender "alarm:<name>", and reaches the conversation's participants
+# the way any message does. Setting an active alarm's name again replaces
+# it — set means "make it so", not "add another".
+#
+# Always registered: like the messages family, the store is this gateway's
+# own SQLite file (ALARMS_DB, default var/alarms.sqlite).
+name: alarm_set
+description: >
+  Set an alarm: schedule a message to be delivered later, repeatedly if
+  you choose. When the alarm comes due, its message arrives in the
+  conversation from sender "alarm:<name>" — the same delivery as any
+  message, surviving every context boundary. Use it for obligations you
+  must not forget: a recurring "sort the mail" every few hours, a daily
+  morning briefing at a fixed time, or a one-shot reminder. The message
+  should say what to do and why; the alarm guarantees the moment, you
+  decide what the moment means. Setting an active alarm's name again
+  replaces its schedule and message.
+handler: App\Tool\Alarms\AlarmTool::alarmSet
+parameters:
+  name:
+    type: string
+    description: 'Handle for the alarm — what alarm_cancel names, and the sender it fires as ("alarm:<name>"). Lowercase letters, digits, dot, underscore, hyphen; up to 48 characters.'
+    required: true
+  message:
+    type: string
+    description: 'The message delivered when the alarm fires, in your own words. Up to 4000 characters; longer bodies are stored truncated (the result says so).'
+    required: true
+  repeat:
+    type: string
+    description: 'How it recurs: "once" (default — fires at `at`, then done), "interval" (fires every `every_seconds`, on the phase anchored at `at` or now — first fire one interval out, missed slots are not backfilled), or "daily" (fires at `time_of_day` every day, deployment-local).'
+    required: false
+    default: once
+    enum: [once, interval, daily]
+  at:
+    type: string
+    description: 'The moment it fires (or, for interval, the anchor the schedule counts from). ISO 8601, e.g. "2026-03-02T08:00" or "2026-03-02T08:00:00-05:00"; without an offset it is read in the deployment timezone. Required and future for repeat "once"; optional for "interval"; refused for "daily".'
+    required: false
+  every_seconds:
+    type: integer
+    description: 'For repeat "interval": seconds between fires, 60 to 2592000 (one minute to thirty days). Every 8 hours is 28800. Required for "interval"; refused otherwise.'
+    required: false
+    minimum: 60
+    maximum: 2592000
+  time_of_day:
+    type: string
+    description: 'For repeat "daily": the 24-hour wall clock "HH:MM" it fires at every day, in the deployment timezone — e.g. "08:00" for a morning briefing. Required for "daily"; refused otherwise.'
+    required: false
+    pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+  conversation:
+    type: string
+    description: 'Conversation the fired message is posted to. Lowercase letters, digits, dot, underscore, hyphen. Omit for the default conversation.'
+    required: false
+    default: default

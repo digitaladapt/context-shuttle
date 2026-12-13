@@ -1,0 +1,13 @@
+# Alarms — the read-side tool. The family's glance at the clock: what is
+# set, when each fires next, what has been cancelled or finished. See
+# alarm_set.yaml for the family's registration posture.
+name: alarm_list
+description: >
+  List the alarms: name, message, schedule, status, and when each fires
+  next (deployment-local). Active alarms come first in firing order, then
+  cancelled and fired ones with their fire counts. Use it before changing
+  anything — alarm_set replaces the active alarm with the same name, so
+  look first when you are not sure what already exists, and use it to
+  check your standing obligations after a compaction.
+handler: App\Tool\Alarms\AlarmTool::alarmList
+parameters: {}

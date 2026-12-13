@@ -167,6 +167,10 @@ walkthrough — the channels, the resource, and the design reasoning — is in
 | GET | `/ask/{id}` | Answer page for an interactive request (single-use, expiring) |
 | POST | `/ask/{id}` | Submit an answer (`answer` field; text or yes/no) |
 | GET | `/inputs/{id}` | Interactive-request status as JSON — for harness polling |
+| GET | `/messages` | Read the message bus (same store as the message tools) |
+| POST | `/messages` | Post to the message bus |
+| GET | `/alarms` | List alarms (same store as the alarm tools) |
+| POST | `/alarms/tick` | Fire due alarms — the harness's clock, called once per beat-engine cycle |
 
 `/ask/{id}` and `/inputs/{id}` sit **outside the tool pipeline** on purpose:
 `/ask` is the human surface (the single form page), and `/inputs` is the
@@ -219,6 +223,8 @@ All configuration via environment variables — see `.env.example`. Key vars:
 | `ICS_NAME` | `ics` | Display name for the feed's synthetic calendar |
 | `TZ` | `UTC` | The timezone every calendar timestamp is rendered in, and date inputs are read in |
 | `MEMORY_DRAFT_URL` | empty | **The memory opt-in.** Base URL of a memory-draft instance; empty means *no* `memory_*` tool is registered at all |
+| `MESSAGES_DB` | `var/messages.sqlite` | The message bus's SQLite file; fired alarms land here too |
+| `ALARMS_DB` | `var/alarms.sqlite` | The alarm store's SQLite file; empty means the default location |
 
 Alert channels are enabled by presence: set `NTFY_TOPIC`, `DISCORD_WEBHOOK_URL`,
 or both — every enabled channel receives every alert, and `send_alert` reports
@@ -474,6 +480,41 @@ Note that `readonly` on each row means "these tools can edit this", not "the
 server would allow it". A calendar the server accepts writes for, but which
 is not the one you designated, reports `readonly: true` — because these tools
 will not touch it. This is the field to check before attempting an edit.
+
+## Alarms (`alarm_set` / `alarm_list` / `alarm_cancel`)
+
+An alarm is **a message with a schedule attached**: when it comes due, its
+message is posted to its conversation from sender `alarm:<name>`, with the
+same delivery as any message. The family is always registered — the store
+is this gateway's own SQLite file (`ALARMS_DB`, default
+`var/alarms.sqlite`) — and fired alarms land in the message store
+`MESSAGES_DB` points at.
+
+```json
+{"name": "morning-briefing", "message": "Time to prepare the morning briefing.",
+ "repeat": "daily", "time_of_day": "08:00"}
+```
+
+Three schedule shapes, and that is deliberately all: `once` (fires at `at`,
+then done — a future moment, refused when past), `interval` (fires every
+`every_seconds` — 60 to 2592000, one minute to thirty days — first fire one
+interval out, phase-locked to its `at` anchor or the moment of setting;
+missed slots are not backfilled), and `daily` (fires at `time_of_day` every
+day, in the deployment's `TZ`). Times without an offset are read in `TZ`;
+a wall clock a daylight-saving jump skips is refused rather than guessed.
+
+Setting an active alarm's name again **replaces** it — set means *make it
+so*, not *add another* — and cancelling keeps the history: the alarm stays
+listed as cancelled, with its fire count, and its name is free for a later
+set. Nothing is ever deleted from the alarm table.
+
+`POST /alarms/tick` fires every due alarm and is deliberately **not** a
+tool: the tick belongs to the harness, which calls it once per cycle
+exactly as it polls the message outbox. A caller that could tick its own
+clock would be a caller deciding when its own obligations come due — the
+one thing an alarm exists to decide for it.
+
+The full design record is `docs/design/ALARMS.md`.
 
 ## Development
 

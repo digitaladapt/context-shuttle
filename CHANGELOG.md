@@ -8,6 +8,27 @@ versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **An alarm clock: `alarm_set`, `alarm_list`, `alarm_cancel`.** An alarm
+  is a message with a schedule attached — when it comes due, its message is
+  posted to its conversation from sender `alarm:<name>`, with the same
+  delivery as any message, so everything downstream of the message bus
+  (delivery to a resident's context, re-reading after a compaction, the
+  visitor page) carries alarms for free. Three schedule shapes, closed by
+  design: `once` (a future moment), `interval` (every N seconds,
+  60–2592000, phase-locked to an anchor and never backfilled — a missed
+  slot fires once, not once per missed slot), and `daily` (a wall clock in
+  the deployment's `TZ`). Setting an active alarm's name replaces it;
+  cancelling keeps the history and frees the name. Design record:
+  `docs/design/ALARMS.md`.
+
+- **`GET /alarms` and `POST /alarms/tick`.** The system-facing half of the
+  alarm family: the listing is the same store the tools write, and the tick
+  is the harness's verb — the beat engine calls it once per cycle, exactly
+  as it polls the message outbox. There is deliberately no tool for the
+  tick: a caller that could tick its own clock would be a caller deciding
+  when its own obligations come due, which is the one thing an alarm exists
+  to decide for it.
+
 - **A streaming example: `count`.** A fixture tool with no purpose beyond
   exercising the transport — it counts to a number (1–20, default 5), one line a
   second, and reports itself as it goes. Over MCP the call answers with

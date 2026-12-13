@@ -1,0 +1,16 @@
+# Alarms — the teardown tool. Cancelling stops the schedule and keeps the
+# history: the alarm stays visible in alarm_list as cancelled, and its
+# name is free for a later alarm_set. See alarm_set.yaml for the family's
+# registration posture.
+name: alarm_cancel
+description: >
+  Cancel an alarm by name. It stops firing and is remembered as cancelled
+  (visible in alarm_list, with its fire count); the name can be reused by
+  a later alarm_set. Cancelling an alarm that is not active — already
+  fired or already cancelled — is refused; alarm_list shows what is.
+handler: App\Tool\Alarms\AlarmTool::alarmCancel
+parameters:
+  name:
+    type: string
+    description: 'Name of the active alarm to cancel.'
+    required: true
