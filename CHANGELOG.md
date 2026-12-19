@@ -234,6 +234,38 @@ versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
   wired-up deployment rather than the local-only one. Pinned by an
   integration test that reads the hints from `tools/list` as a client would.
 
+- **MCP tool annotations now cover every tool in the registry — and one stale
+  arm is fixed.** The email, calendar, messages and `count` families were
+  unannotated like the taskwarrior family was, and `calendar_list_events`
+  never matched at all: the existing arm was keyed `list_events`, a name no
+  YAML defines, so the read had no hints while its three siblings did. The
+  same name is now used for the real tool and the dead arm is gone.
+
+  The email reads (`list_email_folders`, `list_emails`, `read_email`) are
+  `readOnlyHint: true` — `read_email` fetches with `BODY.PEEK` and never
+  touches the seen flag. The email writes are non-destructive: `move_email`
+  is the only one that removes a message from a folder and it moves it to a
+  recoverable folder because this surface has no delete or expunge, while
+  `mark_email_*` are reversible flags and `tag_email` is the agent's own
+  keyword. `move_email` is not idempotent (the uid leaves the source folder);
+  `tag_email` and the mark verbs are.
+
+  On the calendar, the four reads are read-only, `calendar_create_event` is
+  additive and not idempotent (every call writes another event),
+  `calendar_update_event` is idempotent and refuses to clobber a concurrent
+  edit, and `calendar_delete_event` is the one destructive verb with no undo.
+  The messages family matches: `get_messages` reads, `send_message` is not
+  idempotent and is open-world because other participants receive it. `count`
+  is marked as a write because a call resets and writes the session's
+  `count://stream` state and emits progress notices — nothing durable, no
+  outside world.
+
+  `ToolAnnotationsTest` now opens the availability gates (calendar writes,
+  memory store, penny-track writes) so all 37 YAML tools are listed, and
+  asserts every listed tool carries a title and all four hints — an
+  unannotated tool fails the suite instead of reaching a client as
+  "unknown".
+
 ### Added
 
 - **`create_transaction` tool — log a spending transaction in penny-track.**
