@@ -46,22 +46,16 @@ final class SearchValue
     }
 
     /**
-     * A `HEADER` search term, which takes *two* arguments.
+     * Strip control characters from a search value.
      *
-     * RFC 3501 spells this `HEADER <field-name> <string>`, and that is not
-     * expressible through the query builder's `where($key, $value)` — one
-     * call emits one `KEY value` pair, so two calls produce
-     * `HEADER "field" HEADER "value"`, which the server rejects with
-     * "Unexpected string as search key".
-     *
-     * Verified against Dovecot: `HEADER Message-ID "<id>"` matches the
-     * message and is case-insensitive in both the field name and the value,
-     * and it is the only way to find a message by an identifier that
-     * survives a move (its UID does not).
+     * RFC 3501 forbids them in a quoted string, and there is no legitimate
+     * reason for a NUL or a CR to reach a command line — a stray CRLF in a
+     * search term is how a command gets split. Shared by `escape()` and by
+     * callers that hand a value to the library's own `header()` builder.
      */
-    public static function header(string $field, string $value): RawQueryValue
+    public static function sanitize(string $value): string
     {
-        return new RawQueryValue(self::quote($field)->value.' '.self::quote($value)->value);
+        return (string) preg_replace('/[\r\n\x00-\x1F\x7F]/', '', $value);
     }
 
     /**
@@ -71,9 +65,6 @@ final class SearchValue
      */
     public static function escape(string $value): string
     {
-        // Strip CR, LF and other control characters (ASCII 0-31 and 127).
-        $value = (string) preg_replace('/[\r\n\x00-\x1F\x7F]/', '', $value);
-
-        return str_replace(['\\', '"'], ['\\\\', '\\"'], $value);
+        return str_replace(['\\', '"'], ['\\\\', '\\"'], self::sanitize($value));
     }
 }

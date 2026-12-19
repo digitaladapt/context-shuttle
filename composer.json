@@ -8,9 +8,9 @@
         "php": "^8.5",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "directorytree/imapengine": "^1.25",
-        "guzzlehttp/psr7": "^2.13",
-        "mcp/sdk": "0.8.1",
+        "directorytree/imapengine": "^1.29.3",
+        "guzzlehttp/psr7": "^2.13.8",
+        "mcp/sdk": "0.10.0",
         "psr/simple-cache": "^3.0",
         "sabre/vobject": "^5.0",
         "symfony/cache": "8.1.*",
@@ -86,9 +86,9 @@
         }
     },
     "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.95.27",
-        "phpstan/phpstan": "^2.2.16",
-        "phpunit/phpunit": "^13.3.5",
+        "friendsofphp/php-cs-fixer": "^3.95.33",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.4",
         "symfony/browser-kit": "8.1.*",
         "symfony/css-selector": "8.1.*",
         "symfony/dotenv": "8.1.*"

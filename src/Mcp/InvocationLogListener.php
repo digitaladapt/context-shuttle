@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
-use Mcp\Event\ErrorEvent;
-use Mcp\Event\ResponseEvent;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Schema\Result\CallToolResult;
+use Mcp\Server\Event\ErrorEvent;
+use Mcp\Server\Event\ResponseEvent;
 use Psr\Log\LoggerInterface;
 
 /**

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
-use Mcp\Capability\Registry\ElementReference;
-use Mcp\Capability\Registry\ReferenceHandlerInterface;
-use Mcp\Exception\InvalidArgumentException;
-use Mcp\Exception\RegistryException;
-use Mcp\Exception\ToolCallException;
+use Mcp\Server\Capability\Registry\ElementReference;
+use Mcp\Server\Capability\Registry\ReferenceHandlerInterface;
+use Mcp\Server\Exception\InvalidArgumentException;
+use Mcp\Server\Exception\RegistryException;
+use Mcp\Server\Exception\ToolCallException;
 use Override;
 use Throwable;
 

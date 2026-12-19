@@ -242,7 +242,10 @@ final class EmailWriteToolsTest extends TestCase
 
         $this->moveTool($server, moveFromFolders: 'INBOX')->moveEmail(folder: 'INBOX', uid: 1, destination: 'archive');
 
-        self::assertStringContainsString('HEADER "Message-ID"', $server->commandLog());
+        // 1.29's `header()` builder uppercases the field name as an atom, so
+        // the wire form is `HEADER MESSAGE-ID "<id>"` — same command, the
+        // server treats header names case-insensitively.
+        self::assertStringContainsString('HEADER MESSAGE-ID "movable@example.com"', $server->commandLog());
     }
 
     public function test_a_move_that_cannot_be_observed_is_not_reported_as_done(): void

@@ -67,7 +67,7 @@ config/tools/*.yaml
 | Manual JSON Schemas | `Builder::addTool()` accepts an explicit `inputSchema` — the YAML `parameters` block becomes the tool's JSON Schema verbatim. |
 | Tool handlers are public services | The SDK resolves `[class, method]` handlers through PSR-11; private/inlined services break that. |
 | OpenAPI generated from the same YAML | No second schema to drift; the OpenAPI requestBody is the tool's inputSchema. |
-| `middleware: []` on the transport | The SDK's default edge stack includes DNS-rebinding protection allowlisted to localhost only, which would reject every request in production. CORS is owned by `CorsSubscriber`, host validation by the reverse proxy. |
+| `[new PassthroughMiddleware()]` on the transport | The SDK's default edge stack includes DNS-rebinding protection allowlisted to localhost only, which would reject every request in production. CORS is owned by `CorsSubscriber`, host validation by the reverse proxy. The SDK's explicit no-op replaces the stack without the warning an empty list logs. |
 | Tool failures translated to `ToolCallException` | The SDK replaces any other exception with a generic `-32603`. A central `ToolFailureTranslatingReferenceHandler` preserves the actionable messages tools already throw. |
 
 ## MCP sessions
@@ -103,15 +103,16 @@ See README "Tool YAML reference". Constraints enforced at boot:
 | Schema violation | `-32602` with validation detail | 200 | 422 |
 | Tool threw | `isError: true` + message | 200 | 422 |
 | Missing/invalid session | `-32600` | 400 | n/a |
-| Parse error | `-32700` | 200 | 400 |
+| Parse error | `-32700` | 400 | 400 |
 
-The HTTP column is the transport status: the SDK answers a well-formed HTTP
-request with `200` and puts the protocol error in the JSON-RPC body. Only
-transport-level failures (missing session, bad method) change the status.
+The HTTP column is the transport status. Since `mcp/sdk` 0.10.0 a malformed
+JSON body is a transport-level refusal and gets `400`; protocol errors on a
+well-formed request stay `200` with the JSON-RPC error in the body. Missing or
+invalid sessions are `400` as well.
 
 ## Dependencies
 
-`mcp/sdk` is pinned to an exact version (`0.8.1`, no `^`/`~`) because it is
+`mcp/sdk` is pinned to an exact version (`0.10.0`, no `^`/`~`) because it is
 pre-1.0 and SemVer permits breaking changes in any digit at this stage. The pin
 makes each upgrade a reviewed commit rather than a side effect of
 `composer update`. See `MCP_SDK_VERSION_CHECK.md` for the monthly check and the

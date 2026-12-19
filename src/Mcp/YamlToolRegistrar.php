@@ -6,10 +6,10 @@ namespace App\Mcp;
 
 use App\ToolRegistry\ToolDefinition;
 use App\ToolRegistry\ToolRegistry;
-use Mcp\Capability\RegistryInterface;
 use Mcp\Schema\Tool;
 use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\Builder;
+use Mcp\Server\Capability\RegistryInterface;
 use Psr\Log\LoggerInterface;
 
 /**

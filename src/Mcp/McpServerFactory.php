@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Tool\Count\CountResourceRegistrar;
-use Mcp\Capability\Registry\ReferenceHandler;
-use Mcp\Server;
+use Mcp\Server\Capability\Registry\ReferenceHandler;
+use Mcp\Server\Server;
 use Mcp\Server\Session\Psr16SessionStore;
 use Mcp\Server\Session\SessionManager;
 use Psr\Cache\CacheItemPoolInterface;

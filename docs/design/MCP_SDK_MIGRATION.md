@@ -1,7 +1,8 @@
 # MCP SDK migration — `php-mcp/server` (fork) → `mcp/sdk` (official)
 
 **Status:** plan + spike · branch `feat/official-mcp-sdk`
-**Target:** `mcp/sdk` pinned to **`0.8.1`** (see "Pin and watch" below)
+**Target:** `mcp/sdk` pinned to **`0.10.0`** (this document records the original
+0.8.1 migration; the later security bump is under "Second bump" below)
 
 ## Why
 
@@ -156,14 +157,14 @@ so their messages survive. It is conservative about what it touches:
 through, and anything raised outside a tool call (no `_session` in the argument
 bag) is rethrown untouched.
 
-### 6. `middleware: []` — disabling the SDK's edge stack (see Landmines)
+### 6. `middleware: [new PassthroughMiddleware()]` — disabling the SDK's edge stack (see Landmines)
 
 ### 7. Pin and watch
 
-Pinned exactly: `"mcp/sdk": "0.8.1"` (no `^`, no `~`). Pre-1.0 the SDK treats
-every digit as BC-breakable and logs each break with `[BC Break]`; 0.8 → 0.9
-is expected to move things. An exact pin makes an SDK bump a deliberate commit
-rather than a surprise in someone's `composer update`.
+Pinned exactly: `"mcp/sdk": "0.10.0"` (no `^`, no `~`). Pre-1.0 the SDK treats
+every digit as BC-breakable and logs each break with `[BC Break]`. An exact
+pin makes an SDK bump a deliberate commit rather than a surprise in someone's
+`composer update`.
 
 `.env.example` and `docs/design/ROADMAP.md` gain a standing note, and this
 document carries the full checklist:
@@ -186,14 +187,17 @@ document carries the full checklist:
    The default stack validates `Origin`, else `Host`, against
    `['localhost','127.0.0.1','[::1]']`. Measured against a real hostname:
 
-   | | default stack | `middleware: []` |
+   | | default stack | `[new PassthroughMiddleware()]` |
    |---|---|---|
    | `Host: shuttle.example.com` | **403** | 200 |
    | + `Origin: https://ui.example.com` | **403** | 200 |
 
    Since we are fronted by a reverse proxy that enforces `Host`, and
-   `CorsSubscriber` already owns CORS, we pass `middleware: []`. Without this
-   the migration would pass every test and fail in production.
+   `CorsSubscriber` already owns CORS, we replace the stack with the SDK's
+   explicit no-op. Up to 0.9 an empty list did the same; 0.10 logs a warning
+   for it (about the disabled protections), so `PassthroughMiddleware` is the
+   warning-free spelling. Without this change the original migration would
+   have passed every test and failed in production.
 
 2. **Sessions are required** (see decision 1). Not a bug, but it changes test
    and client expectations.
@@ -318,3 +322,59 @@ the other two session-dependent suites, and is precisely why the shared
 
 Revert the branch. `main` is untouched, the fork still exists at
 `public/php-mcp-server`, and no schema, migration or external contract moves.
+
+## Second bump: 0.8.1 → 0.10.0 (security update, 2026-12-19)
+
+`composer audit` reported 69 advisories across 18 packages, one of them against
+`mcp/sdk >=0.8.0,<0.9.0` (`PKSA-s52d-n7sx-trsg`, unauthenticated memory
+exhaustion in the OAuth middleware). The fix lands in 0.9.0; 0.10.0 is the
+latest release and the one taken, so this is the SDK's big pre-1.0 break.
+
+### What actually changed in our code
+
+1. **Namespace split (0.10.0 `[BC Break]`).** `Mcp\Server` is now
+   `Mcp\Server\Server`; `Mcp\Capability\*` → `Mcp\Server\Capability\*`;
+   `Mcp\Event\*` → `Mcp\Server\Event\*`; `Mcp\Exception\*` → split into
+   `Mcp\Server\Exception\*` (the ones this server uses). `Mcp\Schema\*` and
+   `Mcp\Client\*` kept their names. Five files under `src/Mcp/` changed
+   imports; nothing else.
+2. **Sessions are bound to a principal (0.10.0 `[BC Break]`).** The SDK now
+   records `_mcp.principal` on a session at `initialize` and refuses any
+   session that does not carry it — including one the REST surface mints
+   itself. `ToolRestController` now sets `_mcp.principal` to `null` (the
+   fingerprint for "no principal") before saving its throwaway session. Without
+   it every REST call answered `404 Session not found or has expired.`
+3. **Malformed JSON is HTTP 400 (0.10.0).** The `-32700` body is unchanged;
+   the transport status moved from 200 to 400. `ToolPipelineTest` updated.
+4. **Suspension objects.** `ClientGateway::notify()` / `progress()` now
+   suspend a fiber with a `NotificationSuspension` object rather than an array.
+   `CountToolTest` reads `->notification` from it (asserting the wrapper so a
+   shape change is caught rather than collected as null).
+5. **`PassthroughMiddleware` replaces `middleware: []`.** An empty list still
+   works but logs a warning about the disabled default stack on every request;
+   both controllers now pass `[new PassthroughMiddleware()]`.
+
+### What did not change
+
+The builder API, `addTool(handler:, name:, annotations:, inputSchema:)`,
+`Psr16SessionStore`, `Psr16Cache` bridging, `ToolFailureTranslatingReferenceHandler`,
+annotations serialization, the streaming path (fiber suspension still produces
+an SSE response; `notifications/resources/updated` still carries only a URI),
+and the 0.8 tools/call error mapping all behave as before. The handshake-era
+session flow (`initialize` → `Mcp-Session-Id`) still requires a session
+because `Builder::setSession()` is called; 0.10's sessionless default only
+applies to builders that do not set one.
+
+### The rest of the audit
+
+The same update cleared the other 68 advisories: `symfony/*` 8.1.11/8.1.9 →
+8.1.15/8.1.14 (patches), `twig/twig` 3.30.0 → 3.31.1, `nesbot/carbon` 3.15.1
+→ 3.16.0, `guzzlehttp/psr7` 2.13.2 → 2.13.8, `zbateson/mail-mime-parser`
+4.0.8 → 4.0.9, `phpunit`/`phpstan`/`php-cs-fixer` to their latest allowed.
+
+`directorytree/imapengine` 1.25.8 → 1.29.3 was the other one that changed an
+API we use: 1.29 added `ImapQueryBuilder::header()` and made
+`where(ImapSearchKey::Header, …)` throw "Use header() to search a specific
+header field." `ImapClient::locate()` now calls `header('Message-ID', …)` with
+a sanitized value, and the hand-built `SearchValue::header()` pair is gone.
+The command on the wire is still `HEADER MESSAGE-ID "<id>"`.

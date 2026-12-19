@@ -19,6 +19,7 @@ use Mcp\Server\RequestContext;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;
 use Mcp\Server\Session\SessionInterface;
+use Mcp\Server\Suspension\NotificationSuspension;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -66,7 +67,12 @@ final class CountToolTest extends TestCase
         $yielded = $fiber->start();
 
         while ($fiber->isSuspended()) {
-            $notifications[] = $yielded['notification'];
+            // The SDK wraps a yielded notification in a suspension object;
+            // that is the thing the transport reads and turns into an SSE
+            // frame. Assert the shape so a change of wrapper is caught here
+            // rather than silently collected as null.
+            self::assertInstanceOf(NotificationSuspension::class, $yielded);
+            $notifications[] = $yielded->notification;
             $yielded = $fiber->resume();
         }
 
