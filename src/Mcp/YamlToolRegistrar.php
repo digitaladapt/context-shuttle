@@ -170,11 +170,69 @@ final class YamlToolRegistrar
                 idempotentHint: true,
                 openWorldHint: true,
             ),
-            'list_events' => new ToolAnnotations(
+            // The calendar reads. Four tools, all going to the configured
+            // calendar source (CalDAV or a read-only ICS feed) and changing
+            // nothing there.
+            'calendar_list_events' => new ToolAnnotations(
                 title: 'List calendar events',
                 readOnlyHint: true,
                 destructiveHint: false,
                 idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'calendar_get_event' => new ToolAnnotations(
+                title: 'Get calendar event',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'calendar_list_tasks' => new ToolAnnotations(
+                title: 'List calendar tasks',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'calendar_get_task' => new ToolAnnotations(
+                title: 'Get calendar task',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // Creating an event is additive: no undo is needed for a mistake
+            // because calendar_delete_event removes it, so destructive stays
+            // false. Not idempotent — every call writes another event, there is
+            // no duplicate check.
+            'calendar_create_event' => new ToolAnnotations(
+                title: 'Create calendar event',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // Only the supplied fields change, so applying the same values again
+            // leaves the event as it was. Clearing a description or location is
+            // the one overwrite, and the text can be written back; the tool's
+            // optimistic check refuses rather than clobbering a concurrent edit,
+            // which is what keeps this apart from delete.
+            'calendar_update_event' => new ToolAnnotations(
+                title: 'Update calendar event',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // The one calendar verb with no undo: one occurrence or a whole
+            // series, depending on the id. This is the hint that makes a client
+            // ask before running it. Not idempotent — the second delete has an
+            // id that no longer exists.
+            'calendar_delete_event' => new ToolAnnotations(
+                title: 'Delete calendar event',
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: false,
                 openWorldHint: true,
             ),
             // Memory reads. openWorldHint is true because the answers come
@@ -241,6 +299,67 @@ final class YamlToolRegistrar
             // one tool whose hints should make a confirmation prompt look right.
             'send_alert' => new ToolAnnotations(
                 title: 'Send alert',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // The email reads. They talk to the IMAP server over the network
+            // (openWorld), and none of them writes anything back — read_email
+            // deliberately fetches with BODY.PEEK so it leaves the seen flag
+            // alone, which is the whole reason mark_email_read exists.
+            'list_email_folders' => new ToolAnnotations(
+                title: 'List mail folders',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'list_emails' => new ToolAnnotations(
+                title: 'List emails',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'read_email' => new ToolAnnotations(
+                title: 'Read email',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // The email writes. None is destructive: the one that removes a
+            // message from a folder (move_email) moves it somewhere a human can
+            // recover it, because this tool surface has no delete and no
+            // expunge. Marking read is recoverable with mark_email_unread, and
+            // tags are the agent's own keywords.
+            'mark_email_read' => new ToolAnnotations(
+                title: 'Mark email read',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'mark_email_unread' => new ToolAnnotations(
+                title: 'Mark email unread',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'tag_email' => new ToolAnnotations(
+                title: 'Tag email',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // Not idempotent: a uid belongs to one folder, so once the message
+            // has moved the same call finds nothing to move — a refusal, not a
+            // no-op, and the uid in the result is the new one.
+            'move_email' => new ToolAnnotations(
+                title: 'Move email',
                 readOnlyHint: false,
                 destructiveHint: false,
                 idempotentHint: false,
@@ -334,6 +453,38 @@ final class YamlToolRegistrar
                 destructiveHint: true,
                 idempotentHint: false,
                 openWorldHint: true,
+            ),
+            // The messages family. Reading the conversation is a read against
+            // the gateway's own SQLite store; sending is the deliberate act of
+            // being heard by other participants, so it is openWorld and not
+            // idempotent — each call stores another message. Nothing in the
+            // family destroys anything.
+            'get_messages' => new ToolAnnotations(
+                title: 'Get messages',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'send_message' => new ToolAnnotations(
+                title: 'Send message',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // The streaming fixture. It is not a read: a call resets and writes
+            // this session's count://stream state, which is what the client
+            // reads back, and emits progress/updated notices while it runs.
+            // Nothing durable is touched and there is no outside world, and the
+            // final state for the same arguments is the same, so the other
+            // three hints match echo's.
+            'count' => new ToolAnnotations(
+                title: 'Count',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false,
             ),
             default => null,
         };
