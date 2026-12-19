@@ -215,6 +215,25 @@ versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
   (case-sensitive except the `INBOX` head) — its earlier leniency on the whole
   path is what let the casing bug pass the suite.
 
+- **Taskwarrior: the `taskwarrior_*` tools now carry MCP tool annotations.**
+  Every other annotated family told a client whether a tool reads, writes or
+  destroys; the whole taskwarrior family was missing from the match in
+  `YamlToolRegistrar`, so `tools/list` returned them with no hints at all —
+  "unknown" to a client deciding whether to ask for confirmation, which is
+  not the same as safe. The three reads (`list_tasks`, `next_action`,
+  `project_list`) are `readOnlyHint: true`; the writes are not.
+
+  `delete_task` is the one marked `destructiveHint: true` — the task is
+  removed and synced out with no undo — while `update_task`'s
+  `status: deleted` stays soft and recoverable, so that tool (and
+  `complete_task`) are non-destructive. `create_task` is not idempotent:
+  there is no duplicate check, so two identical calls are two tasks.
+  `sync_status` is the one that reads like a read and is not one — when a
+  sync server is configured it runs `task sync`, pushing and pulling — so it
+  is hinted `readOnlyHint: false`, `idempotentHint: false`, describing the
+  wired-up deployment rather than the local-only one. Pinned by an
+  integration test that reads the hints from `tools/list` as a client would.
+
 ### Added
 
 - **`create_transaction` tool — log a spending transaction in penny-track.**

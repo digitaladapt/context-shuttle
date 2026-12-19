@@ -246,6 +246,95 @@ final class YamlToolRegistrar
                 idempotentHint: false,
                 openWorldHint: true,
             ),
+            // The taskwarrior reads. They go straight to the local task
+            // database through the `task` binary and never sync, so they
+            // change nothing. openWorld is true for the same reason it is true
+            // for the memory reads: the answers come from a store this
+            // deployment talks to, not from the prompt.
+            'taskwarrior_list_tasks' => new ToolAnnotations(
+                title: 'List tasks',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'taskwarrior_next_action' => new ToolAnnotations(
+                title: 'Next task',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            'taskwarrior_project_list' => new ToolAnnotations(
+                title: 'List task projects',
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // The name reads like a read, but this is not one: when a sync
+            // server is configured the service actually runs `task sync`,
+            // pushing local changes and pulling remote ones. Hints must
+            // describe the worst case, so readOnly is false and idempotent is
+            // false — each call runs another sync. It destroys nothing, and
+            // with no sync configured it is merely a config read; the hint
+            // cannot know which deployment it is, so it speaks for the one
+            // with a sync server attached.
+            'taskwarrior_sync_status' => new ToolAnnotations(
+                title: 'Taskwarrior sync status',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // Creating is additive but emphatically not idempotent: there is no
+            // duplicate check, so calling twice with the same arguments is two
+            // tasks, not a refusal or a no-op. Nothing a create does is
+            // unrecoverable — a task can be completed or deleted — so
+            // destructive stays false.
+            'taskwarrior_create_task' => new ToolAnnotations(
+                title: 'Create task',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // Only the supplied fields are changed, so calling with the same
+            // arguments again leaves the same task; the fields can be edited
+            // back, and `status: deleted` is taskwarrior's soft delete, still
+            // in the database and recoverable — which is what keeps this apart
+            // from taskwarrior_delete_task below.
+            'taskwarrior_update_task' => new ToolAnnotations(
+                title: 'Update task',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: true,
+            ),
+            // Completion is reversible (`taskwarrior_update_task` with
+            // status=pending), so not destructive. Not idempotent: the task
+            // must be pending, so a second call is refused rather than a no-op,
+            // and the optional annotation would be recorded again.
+            'taskwarrior_complete_task' => new ToolAnnotations(
+                title: 'Complete task',
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
+            // The genuinely destructive verb: the task is removed from the
+            // local database and synced out, with no undo except restoring
+            // from a sync-server backup. This is the hint a client uses to ask
+            // before running it, and the reason `update_task status=deleted`
+            // exists for callers who only want the task out of the way. Not
+            // idempotent: the second delete has no task left to find.
+            'taskwarrior_delete_task' => new ToolAnnotations(
+                title: 'Delete task',
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: false,
+                openWorldHint: true,
+            ),
             default => null,
         };
     }
