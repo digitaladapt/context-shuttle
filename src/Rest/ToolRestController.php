@@ -9,6 +9,7 @@ use App\Mcp\StreamingIntent;
 use App\ToolRegistry\ToolRegistry;
 use GuzzleHttp\Psr7\HttpFactory;
 use Mcp\Server\Session\SessionInterface;
+use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Psr\Http\Message\ResponseInterface;
 use stdClass;
@@ -150,13 +151,23 @@ final class ToolRestController
         $sessions = $this->factory->sessionManager();
 
         $session = $sessions->create();
+        // The SDK binds a handshake-era session to the principal that opened
+        // it, and refuses a session that does not record one: a request is
+        // served only when the stored principal matches the request's
+        // (sha256 of the principal, null included). REST has no principal —
+        // it is pre-authenticated and calls the pipeline in-process — so the
+        // session has to record "no principal" explicitly, under the same
+        // key `Protocol::resolveSession()` writes at `initialize`. Without
+        // this every REST call is answered `404 Session not found or has
+        // expired.` (0.10.0 refused sessions that predate the binding).
+        $session->set('_mcp.principal', null);
         $session->save();
 
         try {
             return $server->run(new StreamableHttpTransport(
                 $this->toolCallRequest($tool, $arguments, $session),
                 // See McpController: the SDK's default stack is localhost-only.
-                middleware: [],
+                middleware: [new PassthroughMiddleware()],
             ));
         } finally {
             // No session outlives the request: REST callers cannot resume one,

@@ -161,9 +161,10 @@ final class ToolPipelineTest extends WebTestCase
             'HTTP_ACCEPT' => 'application/json',
         ], content: '{not json');
 
-        // The SDK reports a parse error as a JSON-RPC error inside a 200, not
-        // as an HTTP 400: the transport succeeded, the *message* did not parse.
-        self::assertResponseIsSuccessful();
+        // Since 0.10.0 the SDK answers malformed JSON with HTTP 400 rather
+        // than 200: the message never became a JSON-RPC request, so this is a
+        // transport-level refusal that still carries the -32700 body.
+        self::assertResponseStatusCodeSame(400);
         $data = $this->jsonRpcResponse($client);
         self::assertSame(-32700, $data['error']['code']);
     }

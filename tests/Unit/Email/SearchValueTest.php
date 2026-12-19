@@ -8,7 +8,6 @@ use App\Email\Imap\MessageFilter;
 use App\Email\Imap\SearchValue;
 use DirectoryTree\ImapEngine\Connection\ImapQueryBuilder;
 use DirectoryTree\ImapEngine\Connection\RawQueryValue;
-use DirectoryTree\ImapEngine\Enums\ImapSearchKey;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -162,25 +161,39 @@ final class SearchValueTest extends TestCase
     public function test_a_header_term_carries_both_of_its_arguments(): void
     {
         // RFC 3501 spells this `HEADER <field> <string>` — two arguments to
-        // one key. Two `where()` calls would emit
-        // `HEADER "field" HEADER "value"`, which Dovecot rejects with
-        // "Unexpected string as search key", so the pair is built by hand.
+        // one key. Up to 1.28 this repo built the pair by hand because
+        // `where(ImapSearchKey::Header, …)` could not express it; 1.29 added
+        // `ImapQueryBuilder::header()` and made `where(Header, …)` throw
+        // "Use header() to search a specific header field." This asserts the
+        // call this codebase now makes produces the same two-argument command.
         self::assertSame(
-            'HEADER "Message-ID" "<abc@example.com>"',
-            $this->buildQuery(new MessageFilter())->where(
-                ImapSearchKey::Header,
-                SearchValue::header('Message-ID', '<abc@example.com>'),
-            )->toImap(),
+            'HEADER MESSAGE-ID "<abc@example.com>"',
+            (new ImapQueryBuilder())
+                ->header('Message-ID', '<abc@example.com>')
+                ->toImap(),
         );
     }
 
-    public function test_a_header_term_escapes_both_arguments(): void
+    public function test_a_header_term_quotes_the_value(): void
     {
         // The message-id comes out of a message header and is attacker-chosen
-        // text, so it is quoted like any other search value.
-        $term = SearchValue::header('Message-ID', 'a"b');
+        // text, so it must be quoted and escaped like any other search value.
+        self::assertSame(
+            'HEADER MESSAGE-ID "a\\"b"',
+            (new ImapQueryBuilder())->header('Message-ID', 'a"b')->toImap(),
+        );
+    }
 
-        self::assertSame('"Message-ID" "a\\"b"', $term->value);
+    public function test_control_characters_are_stripped_before_a_header_term(): void
+    {
+        // The library quotes the value but does not strip control characters;
+        // sanitize() is what keeps a CRLF out of the command line.
+        self::assertSame(
+            'HEADER MESSAGE-ID "<abc@example.com>"',
+            (new ImapQueryBuilder())
+                ->header('Message-ID', SearchValue::sanitize("<abc\r\n@example.com>"))
+                ->toImap(),
+        );
     }
 
     public function test_an_empty_filter_is_recognised_as_unfiltered(): void

@@ -5,8 +5,10 @@ pinned exactly, so nothing changes until someone decides it should.
 
 ## Why the pin is exact
 
-`composer.json` pins `mcp/sdk` to `0.8.1` — no `^`, no `~`. That is deliberate
-and should stay until 1.0.0 ships.
+`composer.json` pins `mcp/sdk` to `0.10.0` — no `^`, no `~`. That is deliberate
+and should stay until 1.0.0 ships. (Last bumped from 0.8.1 on 2026-12-19 to
+clear the `PKSA-s52d-n7sx-trsg` advisory; see "Second bump" in
+`MCP_SDK_MIGRATION.md`.)
 
 The SDK is pre-1.0, and pre-1.0 SemVer lets any digit carry a breaking change.
 The project does document every one of them with a `[BC Break]` marker in its
@@ -39,15 +41,24 @@ Grep the SDK for these before bumping — if one moved, the migration doc's
 
 | Area | Symbols |
 |---|---|
-| Server assembly | `Server::builder()`, `setServerInfo`, `setInstructions`, `setContainer`, `setLogger`, `setEventDispatcher`, `setReferenceHandler`, `setSession`, `addTool`, `addResource`, `build`, `run` |
-| Transport | `Server\Transport\StreamableHttpTransport` (constructor, `middleware:` argument) |
-| Sessions | `Server\Session\Psr16SessionStore`, `Server\Session\SessionManager`, `Server\Session\SessionInterface` |
-| Handlers | `Capability\Registry\ReferenceHandler`, `ReferenceHandlerInterface`, `ElementReference`, `RegistryInterface` |
-| Events | `Event\RequestEvent`, `Event\ResponseEvent`, `Event\ErrorEvent` |
-| Schema | `Schema\Tool`, `Schema\ToolAnnotations`, `Schema\Request\CallToolRequest`, `Schema\Result\CallToolResult` |
-| Exceptions | `Exception\ToolCallException` |
-| Streaming | `Server\RequestContext` (and its injection over any handler that type-hints it), `Server\ClientGateway` (`notify`, `progress`), `Schema\Notification\ProgressNotification`, `Schema\Notification\ResourceUpdatedNotification` |
-| Resources | `Schema\ResourceDefinition`, `Schema\Content\TextResourceContents`, `Schema\Result\ReadResourceResult` |
+| Server assembly | `Mcp\Server\Server::builder()`, `setServerInfo`, `setInstructions`, `setContainer`, `setLogger`, `setEventDispatcher`, `setReferenceHandler`, `setSession`, `addTool`, `addResource`, `build`, `run` |
+| Transport | `Mcp\Server\Transport\StreamableHttpTransport` (constructor, `middleware:` argument), `Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware` |
+| Sessions | `Mcp\Server\Session\Psr16SessionStore`, `Mcp\Server\Session\SessionManager`, `Mcp\Server\Session\SessionInterface` |
+| Handlers | `Mcp\Server\Capability\Registry\ReferenceHandler`, `ReferenceHandlerInterface`, `ElementReference`, `Mcp\Server\Capability\RegistryInterface` |
+| Events | `Mcp\Server\Event\RequestEvent`, `Mcp\Server\Event\ResponseEvent`, `Mcp\Server\Event\ErrorEvent` |
+| Schema | `Mcp\Schema\Tool`, `Mcp\Schema\ToolAnnotations`, `Mcp\Schema\Request\CallToolRequest`, `Mcp\Schema\Result\CallToolResult` |
+| Exceptions | `Mcp\Server\Exception\ToolCallException` (and the other `Mcp\Server\Exception\*` classes it extends) |
+| Streaming | `Mcp\Server\RequestContext` (and its injection over any handler that type-hints it), `Mcp\Server\ClientGateway` (`notify`, `progress`), `Mcp\Server\Suspension\NotificationSuspension` (what a yielding handler fiber receives), `Mcp\Schema\Notification\ProgressNotification`, `Mcp\Schema\Notification\ResourceUpdatedNotification` |
+| Resources | `Mcp\Schema\ResourceDefinition`, `Mcp\Schema\Content\TextResourceContents`, `Mcp\Schema\Result\ReadResourceResult` |
+
+### One private key we rely on
+
+`ToolRestController` mints a handshake-era session for REST and must record
+`_mcp.principal` (set to `null`, the fingerprint of "no principal") because
+0.10 binds a session to whoever opened it and refuses one that does not record
+a principal. If a bump renames that key or changes the fingerprint, REST calls
+fail with `404 Session not found or has expired.` while MCP keeps working —
+the REST integration tests catch it.
 
 ### Two streaming behaviours to re-check on any bump
 

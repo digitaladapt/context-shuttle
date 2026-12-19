@@ -9,7 +9,6 @@ use DirectoryTree\ImapEngine\Connection\ConnectionInterface;
 use DirectoryTree\ImapEngine\Connection\Responses\Data\ListData;
 use DirectoryTree\ImapEngine\Connection\Tokens\Literal;
 use DirectoryTree\ImapEngine\Enums\ImapFlag;
-use DirectoryTree\ImapEngine\Enums\ImapSearchKey;
 use DirectoryTree\ImapEngine\FolderInterface;
 use DirectoryTree\ImapEngine\Mailbox;
 use DirectoryTree\ImapEngine\Message;
@@ -559,10 +558,14 @@ final readonly class ImapClient
             return null;
         }
 
-        // `HEADER` takes two arguments and the builder cannot express that
-        // through two `where()` calls — see {@see SearchValue::header()}.
+        // `HEADER` takes two arguments and 1.29 added a dedicated builder
+        // method for it: `where(ImapSearchKey::Header, …)` now throws
+        // "Use header() to search a specific header field." The builder
+        // validates the header name and quotes the value as a literal; the
+        // Message-ID comes out of an attacker-controlled header, so control
+        // characters are stripped before it gets there.
         $query = $folder->messages()->withFlags();
-        $query->where(ImapSearchKey::Header, SearchValue::header('Message-ID', $messageId));
+        $query->header('Message-ID', SearchValue::sanitize($messageId));
 
         $found = $query->first();
 

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use GuzzleHttp\Psr7\HttpFactory;
-use Mcp\Server;
+use Mcp\Server\Server;
+use Mcp\Server\Transport\Http\Middleware\PassthroughMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Psr\Http\Message\ResponseInterface as PsrResponseInterface;
 use Psr\Http\Message\ServerRequestInterface as PsrRequestInterface;
@@ -50,8 +51,11 @@ final class McpController
                 // The SDK's default edge stack includes DNS-rebinding
                 // protection whose allowlist is localhost-only, which would
                 // reject every request in production. CORS is owned by
-                // CorsSubscriber and host validation by the reverse proxy.
-                middleware: [],
+                // CorsSubscriber and host validation by the reverse proxy, so
+                // the stack is replaced by the SDK's explicit no-op — an
+                // empty list does the same but logs a warning about disabled
+                // protections on every request.
+                middleware: [new PassthroughMiddleware()],
             ),
         );
 

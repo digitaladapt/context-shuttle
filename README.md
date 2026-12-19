@@ -484,7 +484,7 @@ composer stan   # phpstan
 composer test   # phpunit
 ```
 
-> **Dependency note:** `mcp/sdk` is pinned to an exact version (`0.8.1`, no
+> **Dependency note:** `mcp/sdk` is pinned to an exact version (`0.10.0`, no
 > `^`/`~`) because pre-1.0 it treats every digit as potentially
 > BC-breakable. To check for updates (monthly is the cadence) and to know
 > what to re-verify before bumping, see

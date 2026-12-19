@@ -97,6 +97,39 @@ versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Dependencies: all 69 security advisories cleared (18 packages), with
+  `mcp/sdk` 0.8.1 → 0.10.0 as the breaking one.** `composer audit` now reports
+  no advisories. The SDK is pinned exactly, so this was a deliberate bump and
+  its `[BC Break]`s were worked through rather than absorbed:
+
+  - **Namespace split** — `Mcp\Server` is `Mcp\Server\Server`;
+    `Mcp\Capability\*` / `Mcp\Event\*` / `Mcp\Exception\*` moved under
+    `Mcp\Server\*`. Five files under `src/Mcp/` changed imports.
+  - **Sessions are bound to the principal that opened them.** 0.10 refuses a
+    session that does not record `_mcp.principal`, which every REST call hit
+    (`404 Session not found or has expired.`) because the REST surface mints
+    its own throwaway session without a handshake. `ToolRestController` now
+    records the "no principal" fingerprint on that session.
+  - **Malformed JSON is HTTP 400**, not 200 — still with the `-32700` error
+    body. `ToolPipelineTest` updated, and `docs/design/SPEC.md`'s error table
+    corrected.
+  - **Fiber suspensions are objects** (`NotificationSuspension`) rather than
+    arrays; `CountToolTest` reads the wrapper and asserts its shape.
+  - **`middleware: []` logs a warning** now, so both controllers pass
+    `[new PassthroughMiddleware()]` — the SDK's explicit no-op, same effect
+    without the per-request warning.
+
+  The other advisories were patch/minor bumps: `symfony/*` to 8.1.15/8.1.14,
+  `twig/twig` 3.31.1, `nesbot/carbon` 3.16.0, `guzzlehttp/psr7` 2.13.8,
+  `zbateson/mail-mime-parser` 4.0.9, and the dev tools to their latest.
+  `directorytree/imapengine` 1.25.8 → 1.29.3 (the high-severity IMAP command
+  injection, plus the move-UID fix) changed one API we use: 1.29 added
+  `ImapQueryBuilder::header()` and made `where(ImapSearchKey::Header, …)`
+  throw, so `ImapClient::locate()` now calls `header('Message-ID', …)` with a
+  control-character-sanitized value and the hand-built `SearchValue::header()`
+  pair is gone. `docs/design/MCP_SDK_MIGRATION.md` records the whole bump and
+  `MCP_SDK_VERSION_CHECK.md` the new API table.
+
 - **Two documentation claims about streaming were wrong, and are corrected.**
   `docs/design/DESIGN_CONSIDERATIONS.md` said stateless MCP meant "no
   `notifications/*` push, no progress streaming"; that has been false since the
